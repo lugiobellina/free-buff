@@ -1,0 +1,1866 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bosque Encantado · Mitología Griega</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background: #050a08;
+            overflow: hidden;
+            font-family: 'Inter', -apple-system, sans-serif;
+            color: #f0ece4;
+            cursor: default;
+            user-select: none;
+        }
+        canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        #loadingScreen {
+            position: fixed; inset: 0; z-index: 100;
+            background: #050a08;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            transition: opacity 1.5s ease;
+        }
+        #loadingScreen.hidden { opacity: 0; pointer-events: none; }
+
+        .loader-ring {
+            width: 60px; height: 60px;
+            border-radius: 50%;
+            border: 1px solid rgba(201, 169, 110, 0.12);
+            border-top-color: #c9a96e;
+            animation: spin 2s linear infinite;
+            margin-bottom: 30px;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .loader-text {
+            font-size: 11px; text-transform: uppercase; letter-spacing: 5px;
+            color: rgba(201, 169, 110, 0.5); font-weight: 300;
+        }
+        .loader-sub {
+            font-family: 'Playfair Display', serif;
+            font-size: 13px; color: rgba(240, 236, 228, 0.3);
+            margin-top: 10px; letter-spacing: 3px;
+        }
+
+        #titleOverlay {
+            position: fixed; top: 30px; left: 50%; transform: translateX(-50%);
+            z-index: 10; text-align: center; pointer-events: none;
+            opacity: 0; transition: opacity 2s ease 2s;
+        }
+        #titleOverlay.visible { opacity: 1; }
+        #titleOverlay .main-title {
+            font-family: 'Playfair Display', serif;
+            font-size: 14px; letter-spacing: 6px;
+            color: rgba(240, 236, 228, 0.5); text-transform: uppercase;
+        }
+        #titleOverlay .sub-title {
+            font-size: 9px; letter-spacing: 4px;
+            color: rgba(201, 169, 110, 0.3); text-transform: uppercase; margin-top: 6px;
+        }
+
+        #creatureName {
+            position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%);
+            z-index: 10; text-align: center; pointer-events: none;
+            opacity: 0; transition: opacity 0.8s ease;
+        }
+        #creatureName.visible { opacity: 1; }
+        #creatureName .name {
+            font-family: 'Playfair Display', serif;
+            font-size: 28px; letter-spacing: 8px;
+            color: rgba(240, 236, 228, 0.7);
+            text-shadow: 0 0 40px rgba(201, 169, 110, 0.2);
+        }
+        #creatureName .desc {
+            font-size: 11px; letter-spacing: 3px;
+            color: rgba(201, 169, 110, 0.4);
+            margin-top: 6px; text-transform: uppercase;
+        }
+
+        #hint {
+            position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%);
+            z-index: 10; text-align: center; pointer-events: none;
+            opacity: 0; transition: opacity 2s ease 3s;
+            font-size: 10px; letter-spacing: 3px;
+            color: rgba(240, 236, 228, 0.15); text-transform: uppercase;
+        }
+        #hint.visible { opacity: 1; }
+        #hint span { color: rgba(201, 169, 110, 0.3); }
+
+        #backLink {
+            position: fixed; top: 30px; right: 40px; z-index: 10;
+            opacity: 0; transition: opacity 2s ease 2s;
+        }
+        #backLink.visible { opacity: 1; }
+        #backLink a {
+            font-size: 10px; letter-spacing: 2px; text-transform: uppercase;
+            color: rgba(240, 236, 228, 0.3); text-decoration: none;
+            transition: color 0.3s;
+        }
+        #backLink a:hover { color: #c9a96e; }
+
+        @media (max-width: 768px) {
+            #titleOverlay .main-title { font-size: 11px; letter-spacing: 4px; }
+            #creatureName .name { font-size: 20px; letter-spacing: 5px; }
+            #backLink { right: 20px; top: 20px; }
+            #backLink a { font-size: 8px; }
+        }
+    </style>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400&family=Playfair+Display:ital@0;1&display=swap" rel="stylesheet">
+</head>
+<body>
+
+    <div id="loadingScreen">
+        <div class="loader-ring"></div>
+        <div class="loader-text">Tejiendo el bosque</div>
+        <div class="loader-sub">Mitología Griega · Φ</div>
+    </div>
+
+    <div id="titleOverlay">
+        <div class="main-title">El Bosque Encantado</div>
+        <div class="sub-title">Mueve el ratón · Descubre las criaturas</div>
+    </div>
+
+    <div id="creatureName">
+        <div class="name" id="creatureNameText"></div>
+        <div class="desc" id="creatureDescText"></div>
+    </div>
+
+    <div id="hint">Desliza el ratón por el bosque · <span>revela los mitos</span></div>
+
+    <div id="backLink"><a href="index.html">← Volver</a></div>
+
+    <script>
+    /* ═══════════════════════════════════════════════
+       BOSQUE ENCANTADO · MITOLOGÍA GRIEGA
+       Procedural art — mythical creatures in the forest
+       ═══════════════════════════════════════════════ */
+
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    canvas.id = 'forestCanvas';
+    document.body.prepend(canvas);
+
+    let W, H;
+
+    function resize() {
+        W = canvas.width = window.innerWidth;
+        H = canvas.height = window.innerHeight;
+    }
+    resize();
+    window.addEventListener('resize', resize);
+
+    // ── Utility ──
+    function lerp(a, b, t) { return a + (b - a) * t; }
+    function clamp(v, mn, mx) { return Math.max(mn, Math.min(mx, v)); }
+    function rand(min, max) { return Math.random() * (max - min) + min; }
+
+    // ── Seeded random ──
+    function createRNG(seed) {
+        let s = seed || 42;
+        return function() {
+            s = (s * 9301 + 49297) % 233280;
+            return s / 233280;
+        };
+    }
+
+    const rng = createRNG(137);
+
+    // ═══════════════════════════════════════════════
+    // MYTHICAL CREATURES DATA
+    // ═══════════════════════════════════════════════
+
+    const creatures = [
+        {
+            id: 'pegasus',
+            name: 'Pegaso',
+            desc: 'Caballo alado · Hijo de Poseidón',
+            element: 'air',
+            color: '#88ccff',
+            glowColor: 'rgba(136, 204, 255,',
+        },
+        {
+            id: 'cerberus',
+            name: 'Cerbero',
+            desc: 'Perro de tres cabezas · Guardián del Hades',
+            element: 'earth',
+            color: '#665544',
+            glowColor: 'rgba(180, 80, 60,',
+        },
+        {
+            id: 'phoenix',
+            name: 'Fénix',
+            desc: 'Ave de fuego · Renace de sus cenizas',
+            element: 'fire',
+            color: '#ff6644',
+            glowColor: 'rgba(255, 102, 68,',
+        },
+        {
+            id: 'griffin',
+            name: 'Grifo',
+            desc: 'León con cabeza de águila · Guardián de tesoros',
+            element: 'air',
+            color: '#c9a96e',
+            glowColor: 'rgba(201, 169, 110,',
+        },
+        {
+            id: 'centaur',
+            name: 'Centauro',
+            desc: 'Mitad hombre, mitad caballo · Sabio y salvaje',
+            element: 'earth',
+            color: '#8a7a5a',
+            glowColor: 'rgba(160, 140, 100,',
+        },
+        {
+            id: 'hydra',
+            name: 'Hidra',
+            desc: 'Serpiente de múltiples cabezas · Bestia del pantano',
+            element: 'water',
+            color: '#44aa66',
+            glowColor: 'rgba(68, 170, 102,',
+        },
+        {
+            id: 'minotaur',
+            name: 'Minotauro',
+            desc: 'Hombre con cabeza de toro · Habitante del laberinto',
+            element: 'earth',
+            color: '#8a5a3a',
+            glowColor: 'rgba(160, 100, 60,',
+        },
+        {
+            id: 'satyr',
+            name: 'Sátiro',
+            desc: 'Espíritu del bosque · Flautista de Pan',
+            element: 'earth',
+            color: '#6a8a5a',
+            glowColor: 'rgba(120, 160, 90,',
+        },
+        {
+            id: 'chimera',
+            name: 'Quimera',
+            desc: 'León-cabra-serpiente · Monstruo de fuego',
+            element: 'fire',
+            color: '#cc8844',
+            glowColor: 'rgba(204, 136, 68,',
+        },
+        {
+            id: 'sphinx',
+            name: 'Esfinge',
+            desc: 'León alado con rostro humano · Custodia de enigmas',
+            element: 'air',
+            color: '#c9a96e',
+            glowColor: 'rgba(240, 200, 120,',
+        },
+    ];
+
+    // ── Procedural creature drawing functions ──
+    // Each draws a creature at (cx, cy) with given size and progress (0-1)
+
+    const creatureDrawers = {};
+
+    creatureDrawers.pegasus = function(ctx, cx, cy, s, p) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(s / 180, s / 180);
+        ctx.globalAlpha = p;
+
+        // Body
+        ctx.beginPath();
+        ctx.ellipse(0, 10, 40, 20, 0, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(200, 220, 240, ' + (0.3 * p) + ')';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(180, 210, 240, ' + p + ')';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // Neck & head
+        ctx.beginPath();
+        ctx.moveTo(20, 0);
+        ctx.quadraticCurveTo(40, -30, 55, -45);
+        ctx.quadraticCurveTo(65, -50, 60, -55);
+        ctx.quadraticCurveTo(50, -50, 40, -40);
+        ctx.quadraticCurveTo(30, -25, 15, 0);
+        ctx.stroke();
+
+        // Eye
+        ctx.fillStyle = 'rgba(180, 210, 240, ' + p + ')';
+        ctx.beginPath();
+        ctx.arc(56, -47, 2, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Ear
+        ctx.beginPath();
+        ctx.moveTo(52, -52);
+        ctx.lineTo(50, -58);
+        ctx.lineTo(55, -54);
+        ctx.stroke();
+
+        // Mane
+        ctx.beginPath();
+        for (let i = 0; i < 5; i++) {
+            const mx = 25 + i * 6;
+            const my = -10 - i * 8;
+            ctx.moveTo(mx, my);
+            ctx.quadraticCurveTo(mx + 10 + i * 3, my - 12, mx + 5, my + 5);
+        }
+        ctx.strokeStyle = 'rgba(180, 210, 240, ' + (0.5 * p) + ')';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        // Legs
+        ctx.strokeStyle = 'rgba(180, 210, 240, ' + p + ')';
+        ctx.lineWidth = 1.5;
+        const legs = [[-20, 25, -25, 55], [-5, 25, -10, 55], [5, 25, 0, 55], [20, 25, 15, 55]];
+        for (const leg of legs) {
+            ctx.beginPath();
+            ctx.moveTo(leg[0], leg[1]);
+            ctx.quadraticCurveTo(leg[0] - 3, leg[1] + 15, leg[2], leg[3]);
+            ctx.stroke();
+            // Hoof
+            ctx.fillStyle = 'rgba(160, 180, 200, ' + p + ')';
+            ctx.fillRect(leg[2] - 3, leg[3] - 2, 6, 4);
+        }
+
+        // Wings
+        ctx.strokeStyle = 'rgba(180, 220, 255, ' + (0.8 * p) + ')';
+        ctx.lineWidth = 1;
+        for (let side = -1; side <= 1; side += 2) {
+            for (let w = 0; w < 4; w++) {
+                const bx = -side * (25 + w * 3);
+                const by = -5 - w * 8;
+                ctx.beginPath();
+                ctx.moveTo(-side * 10, -5);
+                ctx.quadraticCurveTo(-side * (bx), by - 15, -side * (bx + 15), by - 20);
+                // Feather lines
+                for (let f = 0; f < 5; f++) {
+                    const fx = -side * (bx + f * 6);
+                    const fy = by - 20 + f * 3;
+                    ctx.moveTo(fx - 5, fy + 5);
+                    ctx.lineTo(fx + 5, fy - 5);
+                }
+                ctx.stroke();
+            }
+        }
+
+        // Tail
+        ctx.beginPath();
+        ctx.moveTo(-40, 5);
+        ctx.quadraticCurveTo(-55, -5, -60, 5);
+        ctx.quadraticCurveTo(-65, 15, -55, 10);
+        ctx.strokeStyle = 'rgba(180, 210, 240, ' + (0.6 * p) + ')';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // Glow aura
+        const grad = ctx.createRadialGradient(0, 0, 5, 0, 0, 70 * p);
+        grad.addColorStop(0, 'rgba(136, 204, 255, ' + (0.06 * p) + ')');
+        grad.addColorStop(1, 'rgba(136, 204, 255, 0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(-80, -80, 160, 160);
+
+        ctx.restore();
+    };
+
+    creatureDrawers.cerberus = function(ctx, cx, cy, s, p) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(s / 200, s / 200);
+        ctx.globalAlpha = p;
+
+        // Body (large, heavy)
+        ctx.beginPath();
+        ctx.ellipse(0, 15, 45, 25, 0, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(60, 50, 40, ' + (0.4 * p) + ')';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(100, 80, 60, ' + (0.9 * p) + ')';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Legs (thick)
+        ctx.lineWidth = 3;
+        const legsC = [[-30, 35, -35, 65], [-12, 35, -18, 65], [12, 35, 6, 65], [30, 35, 24, 65]];
+        for (const leg of legsC) {
+            ctx.beginPath();
+            ctx.moveTo(leg[0], leg[1]);
+            ctx.lineTo(leg[2], leg[3]);
+            ctx.stroke();
+        }
+
+        // Three heads
+        const headPositions = [[-22, -15], [0, -20], [22, -15]];
+        for (let h = 0; h < 3; h++) {
+            const hx = headPositions[h][0];
+            const hy = headPositions[h][1];
+
+            // Neck
+            ctx.beginPath();
+            ctx.moveTo(hx - 8, 5);
+            ctx.quadraticCurveTo(hx - 5, hy + 10, hx, hy);
+            ctx.quadraticCurveTo(hx + 5, hy + 10, hx + 8, 5);
+            ctx.strokeStyle = 'rgba(100, 80, 60, ' + (0.7 * p) + ')';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // Head
+            ctx.beginPath();
+            ctx.ellipse(hx, hy, 15, 12, 0, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(60, 50, 40, ' + (0.3 * p) + ')';
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(100, 80, 60, ' + (0.9 * p) + ')';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+
+            // Snout
+            ctx.beginPath();
+            ctx.ellipse(hx, hy + 6, 8, 5, 0, 0, Math.PI * 2);
+            ctx.strokeStyle = 'rgba(100, 80, 60, ' + (0.7 * p) + ')';
+            ctx.stroke();
+
+            // Eyes (red glow)
+            for (let side = -1; side <= 1; side += 2) {
+                ctx.fillStyle = 'rgba(255, 50, 30, ' + (0.8 * p) + ')';
+                ctx.beginPath();
+                ctx.arc(hx + side * 5, hy - 3, 2 + Math.sin(Date.now() * 0.003 + h) * 0.5, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Ears (pointed)
+            ctx.beginPath();
+            ctx.moveTo(hx - 10, hy - 8);
+            ctx.lineTo(hx - 13, hy - 18);
+            ctx.lineTo(hx - 6, hy - 10);
+            ctx.moveTo(hx + 10, hy - 8);
+            ctx.lineTo(hx + 13, hy - 18);
+            ctx.lineTo(hx + 6, hy - 10);
+            ctx.strokeStyle = 'rgba(100, 80, 60, ' + (0.6 * p) + ')';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+
+            // Teeth
+            ctx.strokeStyle = 'rgba(200, 190, 180, ' + (0.5 * p) + ')';
+            ctx.lineWidth = 0.5;
+            for (let t = -4; t <= 4; t += 3) {
+                ctx.beginPath();
+                ctx.moveTo(hx + t, hy + 7);
+                ctx.lineTo(hx + t + 1, hy + 12);
+                ctx.lineTo(hx + t + 2, hy + 7);
+                ctx.stroke();
+            }
+        }
+
+        // Tail (spiked)
+        ctx.beginPath();
+        ctx.moveTo(-45, 10);
+        ctx.quadraticCurveTo(-60, 5, -65, 15);
+        ctx.quadraticCurveTo(-70, 25, -60, 20);
+        ctx.strokeStyle = 'rgba(100, 80, 60, ' + (0.7 * p) + ')';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Spikes on back
+        ctx.strokeStyle = 'rgba(120, 90, 60, ' + (0.6 * p) + ')';
+        ctx.lineWidth = 1;
+        for (let i = -3; i <= 3; i++) {
+            const sx = i * 12;
+            ctx.beginPath();
+            ctx.moveTo(sx, -8);
+            ctx.lineTo(sx + 2, -18);
+            ctx.lineTo(sx + 4, -8);
+            ctx.stroke();
+        }
+
+        ctx.restore();
+    };
+
+    creatureDrawers.phoenix = function(ctx, cx, cy, s, p) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(s / 200, s / 200);
+        ctx.globalAlpha = p;
+
+        const time = Date.now() * 0.002;
+
+        // Flame aura
+        const flameGrad = ctx.createRadialGradient(0, -10, 5, 0, -10, 80 * p);
+        flameGrad.addColorStop(0, 'rgba(255, 180, 50, ' + (0.08 * p) + ')');
+        flameGrad.addColorStop(0.5, 'rgba(255, 80, 30, ' + (0.04 * p) + ')');
+        flameGrad.addColorStop(1, 'rgba(255, 50, 20, 0)');
+        ctx.fillStyle = flameGrad;
+        ctx.fillRect(-100, -100, 200, 200);
+
+        // Tail feathers (flowing)
+        for (let i = 0; i < 7; i++) {
+            const phase = i * 0.9 + time;
+            const tx = -15 + i * 5;
+            const ty = 25;
+            ctx.beginPath();
+            ctx.moveTo(tx, ty);
+            ctx.quadraticCurveTo(tx + Math.sin(phase) * 20, ty + 20 + i * 5, tx + Math.sin(phase + 1) * 30, ty + 50 + i * 8);
+            ctx.quadraticCurveTo(tx + Math.sin(phase + 0.5) * 25, ty + 60 + i * 8, tx + Math.sin(phase + 2) * 20, ty + 80 + i * 5);
+            const hue = [255, 200, 150, 100][i % 4];
+            ctx.strokeStyle = `rgba(255, ${hue - i * 15}, ${50 - i * 10}, ${0.7 * p})`;
+            ctx.lineWidth = 2 - i * 0.15;
+            ctx.stroke();
+        }
+
+        // Body
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 20, 25, 0, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(255, 180, 80, ${0.3 * p})`;
+        ctx.fill();
+        ctx.strokeStyle = `rgba(255, 200, 100, ${p})`;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // Head
+        ctx.beginPath();
+        ctx.arc(0, -28, 10, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(255, 200, 100, ${0.3 * p})`;
+        ctx.fill();
+        ctx.strokeStyle = `rgba(255, 220, 120, ${p})`;
+        ctx.stroke();
+
+        // Eye
+        ctx.fillStyle = `rgba(255, 255, 200, ${p})`;
+        ctx.beginPath();
+        ctx.arc(3, -30, 2, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Beak
+        ctx.beginPath();
+        ctx.moveTo(5, -25);
+        ctx.lineTo(15, -23);
+        ctx.lineTo(5, -22);
+        ctx.fillStyle = `rgba(255, 200, 50, ${p})`;
+        ctx.fill();
+
+        // Crest
+        ctx.beginPath();
+        ctx.moveTo(-3, -37);
+        ctx.quadraticCurveTo(0, -48, 5, -42);
+        ctx.moveTo(0, -37);
+        ctx.quadraticCurveTo(3, -50, 8, -44);
+        ctx.strokeStyle = `rgba(255, 220, 100, ${0.7 * p})`;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        // Wings spread
+        for (let side = -1; side <= 1; side += 2) {
+            ctx.beginPath();
+            ctx.moveTo(side * 15, -10);
+            ctx.quadraticCurveTo(side * 50, -50 + Math.sin(time + side) * 8, side * 70, -35 + Math.cos(time * 0.7 + side) * 10);
+            // Wing feathers
+            for (let f = 0; f < 6; f++) {
+                const fx = side * (35 + f * 7);
+                const fy = -40 + f * 3 + Math.sin(time + f) * 3;
+                ctx.moveTo(fx, fy);
+                ctx.lineTo(fx + side * 8, fy - 5);
+                ctx.lineTo(fx + side * 5, fy);
+            }
+            ctx.strokeStyle = `rgba(255, 200, 80, ${0.6 * p})`;
+            ctx.lineWidth = 1.2;
+            ctx.stroke();
+        }
+
+        // Flames beneath
+        for (let i = 0; i < 8; i++) {
+            const fx = -25 + i * 7;
+            const fy = 30 + Math.sin(time * 2 + i) * 5;
+            ctx.beginPath();
+            ctx.moveTo(fx, fy);
+            ctx.quadraticCurveTo(fx + Math.sin(time * 3 + i) * 5, fy + 15, fx + Math.sin(time + i) * 3, fy + 25);
+            ctx.strokeStyle = `rgba(255, ${100 + i * 15}, 20, ${0.4 * p})`;
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+        }
+
+        ctx.restore();
+    };
+
+    creatureDrawers.griffin = function(ctx, cx, cy, s, p) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(s / 200, s / 200);
+        ctx.globalAlpha = p;
+
+        // Body (lion)
+        ctx.beginPath();
+        ctx.ellipse(0, 10, 42, 22, 0, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(180, 150, 100, ' + (0.3 * p) + ')';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(201, 169, 110, ' + p + ')';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // Legs (lion paws)
+        ctx.lineWidth = 2;
+        const legsG = [[-28, 28, -32, 55], [-10, 28, -15, 55], [10, 28, 5, 55], [28, 28, 23, 55]];
+        for (const leg of legsG) {
+            ctx.beginPath();
+            ctx.moveTo(leg[0], leg[1]);
+            ctx.lineTo(leg[2], leg[3]);
+            ctx.stroke();
+            // Paw
+            ctx.fillStyle = 'rgba(160, 130, 80, ' + (0.5 * p) + ')';
+            ctx.beginPath();
+            ctx.ellipse(leg[2] + 2, leg[3], 5, 3, 0, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // Eagle head and neck
+        ctx.beginPath();
+        ctx.moveTo(20, 0);
+        ctx.quadraticCurveTo(30, -20, 35, -35);
+        ctx.quadraticCurveTo(38, -45, 30, -50);
+        ctx.quadraticCurveTo(22, -52, 20, -48);
+        ctx.quadraticCurveTo(18, -42, 22, -38);
+        ctx.quadraticCurveTo(15, -30, 12, -15);
+        ctx.strokeStyle = 'rgba(200, 180, 130, ' + p + ')';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // Beak (hooked)
+        ctx.beginPath();
+        ctx.moveTo(30, -46);
+        ctx.lineTo(42, -44);
+        ctx.lineTo(38, -40);
+        ctx.lineTo(30, -42);
+        ctx.fillStyle = 'rgba(220, 200, 120, ' + p + ')';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(200, 180, 100, ' + p + ')';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        // Eagle eye
+        ctx.fillStyle = 'rgba(255, 200, 50, ' + (0.9 * p) + ')';
+        ctx.beginPath();
+        ctx.arc(26, -44, 2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(0, 0, 0, ' + (0.8 * p) + ')';
+        ctx.beginPath();
+        ctx.arc(27, -44, 1, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Wings (eagle-like)
+        for (let side = -1; side <= 1; side += 2) {
+            ctx.beginPath();
+            ctx.moveTo(side * 15, -5);
+            ctx.quadraticCurveTo(side * 45, -40, side * 65, -55);
+            // Feathers
+            for (let f = 0; f < 6; f++) {
+                const fx = side * (30 + f * 8);
+                const fy = -30 + f * 2;
+                ctx.moveTo(fx, fy);
+                ctx.lineTo(fx + side * 10, fy - 8);
+                ctx.lineTo(fx + side * 6, fy + 2);
+            }
+            ctx.strokeStyle = 'rgba(201, 169, 110, ' + (0.6 * p) + ')';
+            ctx.lineWidth = 1.2;
+            ctx.stroke();
+        }
+
+        // Tail (lion tail with tuft)
+        ctx.beginPath();
+        ctx.moveTo(-42, 5);
+        ctx.quadraticCurveTo(-55, 0, -60, 12);
+        ctx.quadraticCurveTo(-62, 18, -58, 16);
+        ctx.strokeStyle = 'rgba(201, 169, 110, ' + (0.6 * p) + ')';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // Tuft at end
+        ctx.fillStyle = 'rgba(180, 150, 100, ' + (0.4 * p) + ')';
+        ctx.beginPath();
+        ctx.arc(-60, 14, 5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+    };
+
+    // Generic drawer for remaining creatures (simplified but recognizable)
+    creatureDrawers.centaur = function(ctx, cx, cy, s, p) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(s / 200, s / 200);
+        ctx.globalAlpha = p;
+
+        // Horse body
+        ctx.beginPath();
+        ctx.ellipse(0, 15, 40, 20, 0, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(160, 140, 100, ' + (0.3 * p) + ')';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(160, 140, 100, ' + p + ')';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // Horse legs
+        ctx.lineWidth = 2;
+        const legsCe = [[-25, 30, -30, 60], [-8, 30, -15, 60], [8, 30, 2, 60], [25, 30, 20, 60]];
+        for (const leg of legsCe) {
+            ctx.beginPath();
+            ctx.moveTo(leg[0], leg[1]);
+            ctx.quadraticCurveTo(leg[0] - 2, leg[1] + 15, leg[2], leg[3]);
+            ctx.stroke();
+        }
+
+        // Human torso
+        ctx.beginPath();
+        ctx.moveTo(-5, -15);
+        ctx.quadraticCurveTo(0, -35, 8, -50);
+        ctx.lineTo(18, -48);
+        ctx.lineTo(20, -30);
+        ctx.quadraticCurveTo(15, -20, 10, -10);
+        ctx.strokeStyle = 'rgba(180, 160, 120, ' + p + ')';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // Human head
+        ctx.beginPath();
+        ctx.arc(16, -55, 10, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(180, 160, 120, ' + (0.3 * p) + ')';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(180, 160, 120, ' + p + ')';
+        ctx.stroke();
+
+        // Hair
+        ctx.beginPath();
+        for (let i = 0; i < 5; i++) {
+            const ax = 12 + i * 2;
+            ctx.moveTo(ax, -63);
+            ctx.quadraticCurveTo(ax + 5, -72, ax + 3, -65);
+        }
+        ctx.strokeStyle = 'rgba(120, 90, 60, ' + (0.6 * p) + ')';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        // Eye
+        ctx.fillStyle = 'rgba(80, 60, 40, ' + p + ')';
+        ctx.beginPath();
+        ctx.arc(19, -56, 1.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Arm with bow
+        ctx.beginPath();
+        ctx.moveTo(5, -35);
+        ctx.quadraticCurveTo(25, -40, 35, -50);
+        ctx.strokeStyle = 'rgba(180, 160, 120, ' + p + ')';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // Bow
+        ctx.beginPath();
+        ctx.arc(40, -45, 15, -Math.PI / 2, 0);
+        ctx.strokeStyle = 'rgba(201, 169, 110, ' + (0.7 * p) + ')';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // Bow string
+        ctx.beginPath();
+        ctx.moveTo(40, -60);
+        ctx.lineTo(40, -45);
+        ctx.strokeStyle = 'rgba(200, 180, 140, ' + (0.5 * p) + ')';
+        ctx.lineWidth = 0.5;
+        ctx.stroke();
+
+        // Horse tail
+        ctx.beginPath();
+        ctx.moveTo(-40, 10);
+        ctx.quadraticCurveTo(-50, 5, -52, 15);
+        ctx.quadraticCurveTo(-54, 25, -48, 22);
+        ctx.strokeStyle = 'rgba(140, 120, 80, ' + (0.5 * p) + ')';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        ctx.restore();
+    };
+
+    creatureDrawers.hydra = function(ctx, cx, cy, s, p) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(s / 220, s / 220);
+        ctx.globalAlpha = p;
+
+        const time = Date.now() * 0.001;
+
+        // Body (large serpentine coils)
+        ctx.beginPath();
+        ctx.moveTo(-30, 40);
+        ctx.quadraticCurveTo(-50, 20, -40, 0);
+        ctx.quadraticCurveTo(-30, -15, -10, 0);
+        ctx.quadraticCurveTo(10, 15, 30, 5);
+        ctx.quadraticCurveTo(50, -5, 40, 20);
+        ctx.quadraticCurveTo(30, 40, 10, 35);
+        ctx.quadraticCurveTo(-10, 30, -30, 40);
+        ctx.fillStyle = 'rgba(40, 100, 60, ' + (0.3 * p) + ')';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(60, 140, 80, ' + p + ')';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Scales pattern
+        ctx.strokeStyle = 'rgba(50, 120, 70, ' + (0.3 * p) + ')';
+        ctx.lineWidth = 0.5;
+        for (let i = 0; i < 8; i++) {
+            const sx = -30 + i * 10;
+            const sy = 5 + Math.sin(i * 1.5) * 10;
+            ctx.beginPath();
+            ctx.arc(sx, sy, 4, 0, Math.PI, false);
+            ctx.stroke();
+        }
+
+        // Multiple heads (7)
+        const headAngles = [0.3, 0.8, 1.3, 0, 0.5, 1.0, 1.5];
+        for (let h = 0; h < 7; h++) {
+            const angle = headAngles[h] * Math.PI + time * 0.2;
+            const hx = -25 + h * 12;
+            const hy = -10 - Math.sin(angle) * 15;
+
+            // Neck
+            ctx.beginPath();
+            ctx.moveTo(hx, 0);
+            ctx.quadraticCurveTo(hx - 5 + Math.sin(time + h) * 3, hy + 15, hx, hy);
+            ctx.strokeStyle = 'rgba(60, 140, 80, ' + (0.7 * p) + ')';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+
+            // Head
+            const headSize = 7 + Math.sin(time * 1.5 + h) * 1;
+            ctx.beginPath();
+            ctx.ellipse(hx, hy, headSize, headSize * 0.8, 0, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(40, 100, 60, ' + (0.3 * p) + ')';
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(60, 140, 80, ' + p + ')';
+            ctx.lineWidth = 1.2;
+            ctx.stroke();
+
+            // Eyes (glowing green)
+            ctx.fillStyle = 'rgba(100, 255, 100, ' + (0.7 * p) + ')';
+            ctx.beginPath();
+            ctx.arc(hx - 2, hy - 2, 1.5, 0, Math.PI * 2);
+            ctx.arc(hx + 2, hy - 2, 1.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Fangs
+            ctx.strokeStyle = 'rgba(180, 220, 180, ' + (0.6 * p) + ')';
+            ctx.lineWidth = 0.8;
+            ctx.beginPath();
+            ctx.moveTo(hx - 3, hy + 3);
+            ctx.lineTo(hx - 2, hy + 7);
+            ctx.lineTo(hx - 1, hy + 3);
+            ctx.moveTo(hx + 1, hy + 3);
+            ctx.lineTo(hx + 2, hy + 7);
+            ctx.lineTo(hx + 3, hy + 3);
+            ctx.stroke();
+        }
+
+        // Tail
+        ctx.beginPath();
+        ctx.moveTo(-40, 35);
+        ctx.quadraticCurveTo(-55, 30, -60, 40);
+        ctx.quadraticCurveTo(-65, 50, -55, 48);
+        ctx.strokeStyle = 'rgba(60, 140, 80, ' + (0.6 * p) + ')';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        ctx.restore();
+    };
+
+    creatureDrawers.minotaur = function(ctx, cx, cy, s, p) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(s / 200, s / 200);
+        ctx.globalAlpha = p;
+
+        // Human body (muscular)
+        ctx.beginPath();
+        ctx.moveTo(-15, 15);
+        ctx.quadraticCurveTo(-20, 0, -12, -25);
+        ctx.quadraticCurveTo(-5, -35, 0, -40);
+        ctx.quadraticCurveTo(10, -35, 18, -20);
+        ctx.quadraticCurveTo(22, -5, 18, 15);
+        ctx.fillStyle = 'rgba(140, 100, 70, ' + (0.3 * p) + ')';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(140, 100, 70, ' + p + ')';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // Legs
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(-8, 15);
+        ctx.lineTo(-12, 50);
+        ctx.moveTo(8, 15);
+        ctx.lineTo(5, 50);
+        ctx.stroke();
+
+        // Hooves
+        ctx.fillStyle = 'rgba(80, 60, 40, ' + (0.5 * p) + ')';
+        ctx.fillRect(-16, 48, 8, 4);
+        ctx.fillRect(1, 48, 8, 4);
+
+        // Bull head
+        ctx.beginPath();
+        ctx.ellipse(3, -50, 16, 14, 0, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(120, 80, 50, ' + (0.3 * p) + ')';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(120, 80, 50, ' + p + ')';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // Snout
+        ctx.beginPath();
+        ctx.ellipse(3, -42, 8, 5, 0, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(140, 100, 70, ' + (0.7 * p) + ')';
+        ctx.stroke();
+
+        // Nostrils
+        ctx.fillStyle = 'rgba(60, 40, 30, ' + (0.6 * p) + ')';
+        ctx.beginPath();
+        ctx.arc(0, -41, 1.5, 0, Math.PI * 2);
+        ctx.arc(6, -41, 1.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Eyes (angry)
+        ctx.fillStyle = 'rgba(200, 50, 30, ' + (0.8 * p) + ')';
+        ctx.beginPath();
+        ctx.arc(-5, -53, 2, 0, Math.PI * 2);
+        ctx.arc(11, -53, 2, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Horns
+        ctx.strokeStyle = 'rgba(180, 160, 120, ' + p + ')';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-8, -58);
+        ctx.quadraticCurveTo(-18, -72, -22, -68);
+        ctx.moveTo(14, -58);
+        ctx.quadraticCurveTo(24, -72, 28, -68);
+        ctx.stroke();
+
+        // Ears
+        ctx.beginPath();
+        ctx.ellipse(-12, -48, 3, 4, -0.3, 0, Math.PI * 2);
+        ctx.ellipse(18, -48, 3, 4, 0.3, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(120, 80, 50, ' + (0.5 * p) + ')';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        // Arms
+        ctx.beginPath();
+        ctx.moveTo(-15, -15);
+        ctx.quadraticCurveTo(-30, -20, -35, -10);
+        ctx.quadraticCurveTo(-38, -5, -35, -3);
+        ctx.moveTo(18, -15);
+        ctx.quadraticCurveTo(35, -10, 38, 5);
+        ctx.strokeStyle = 'rgba(140, 100, 70, ' + p + ')';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // Axe in right hand
+        ctx.beginPath();
+        ctx.moveTo(38, 5);
+        ctx.lineTo(45, -5);
+        ctx.lineTo(48, -8);
+        ctx.lineTo(44, -10);
+        ctx.lineTo(42, -5);
+        ctx.strokeStyle = 'rgba(180, 160, 140, ' + (0.7 * p) + ')';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // Tail (bull tail)
+        ctx.beginPath();
+        ctx.moveTo(-15, 10);
+        ctx.quadraticCurveTo(-25, 5, -28, 12);
+        ctx.quadraticCurveTo(-30, 18, -25, 16);
+        ctx.strokeStyle = 'rgba(120, 80, 50, ' + (0.5 * p) + ')';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        // Fur texture on body
+        ctx.strokeStyle = 'rgba(120, 80, 50, ' + (0.2 * p) + ')';
+        ctx.lineWidth = 0.5;
+        for (let i = 0; i < 6; i++) {
+            const fx = -10 + i * 5;
+            ctx.beginPath();
+            ctx.moveTo(fx, -20 + i * 3);
+            ctx.lineTo(fx + 2, -25 + i * 3);
+            ctx.stroke();
+        }
+
+        ctx.restore();
+    };
+
+    creatureDrawers.satyr = function(ctx, cx, cy, s, p) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(s / 180, s / 180);
+        ctx.globalAlpha = p;
+
+        // Goat legs
+        ctx.strokeStyle = 'rgba(120, 150, 90, ' + p + ')';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-8, 10);
+        ctx.quadraticCurveTo(-12, 30, -15, 50);
+        ctx.moveTo(8, 10);
+        ctx.quadraticCurveTo(5, 30, 2, 50);
+        ctx.stroke();
+
+        // Hooves
+        ctx.fillStyle = 'rgba(80, 100, 60, ' + (0.5 * p) + ')';
+        ctx.fillRect(-18, 48, 6, 4);
+        ctx.fillRect(-1, 48, 6, 4);
+
+        // Human body
+        ctx.beginPath();
+        ctx.moveTo(-12, 12);
+        ctx.quadraticCurveTo(-15, -5, -8, -25);
+        ctx.quadraticCurveTo(0, -32, 8, -25);
+        ctx.quadraticCurveTo(15, -5, 12, 12);
+        ctx.fillStyle = 'rgba(160, 140, 100, ' + (0.3 * p) + ')';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(160, 140, 100, ' + p + ')';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // Arms
+        ctx.beginPath();
+        ctx.moveTo(-12, -10);
+        ctx.quadraticCurveTo(-28, -12, -32, -5);
+        ctx.moveTo(12, -10);
+        ctx.quadraticCurveTo(25, -15, 30, -8);
+        ctx.strokeStyle = 'rgba(160, 140, 100, ' + p + ')';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // Pan pipes
+        for (let i = 0; i < 5; i++) {
+            const px = 30 + i * 3;
+            ctx.beginPath();
+            ctx.moveTo(px, -8);
+            ctx.lineTo(px, -18 - i * 2);
+            ctx.strokeStyle = 'rgba(201, 169, 110, ' + (0.7 * p) + ')';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+        }
+
+        // Goat head
+        ctx.beginPath();
+        ctx.ellipse(0, -35, 12, 11, 0, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(140, 160, 100, ' + (0.3 * p) + ')';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(140, 160, 100, ' + p + ')';
+        ctx.stroke();
+
+        // Goat beard
+        ctx.beginPath();
+        ctx.moveTo(0, -26);
+        ctx.quadraticCurveTo(5, -18, 2, -15);
+        ctx.quadraticCurveTo(-2, -18, 0, -26);
+        ctx.fillStyle = 'rgba(180, 200, 140, ' + (0.4 * p) + ')';
+        ctx.fill();
+
+        // Horns (curved)
+        ctx.strokeStyle = 'rgba(180, 190, 140, ' + p + ')';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-8, -42);
+        ctx.quadraticCurveTo(-18, -55, -12, -60);
+        ctx.moveTo(8, -42);
+        ctx.quadraticCurveTo(18, -55, 12, -60);
+        ctx.stroke();
+
+        // Pointy ears
+        ctx.beginPath();
+        ctx.moveTo(-10, -32);
+        ctx.lineTo(-18, -38);
+        ctx.lineTo(-10, -30);
+        ctx.moveTo(10, -32);
+        ctx.lineTo(18, -38);
+        ctx.lineTo(10, -30);
+        ctx.strokeStyle = 'rgba(160, 180, 120, ' + (0.6 * p) + ')';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        // Eye
+        ctx.fillStyle = 'rgba(80, 100, 60, ' + p + ')';
+        ctx.beginPath();
+        ctx.arc(3, -36, 1.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Goat tail
+        ctx.beginPath();
+        ctx.moveTo(-10, 10);
+        ctx.quadraticCurveTo(-18, 8, -16, 14);
+        ctx.strokeStyle = 'rgba(140, 160, 100, ' + (0.5 * p) + ')';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        ctx.restore();
+    };
+
+    creatureDrawers.chimera = function(ctx, cx, cy, s, p) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(s / 200, s / 200);
+        ctx.globalAlpha = p;
+
+        const time = Date.now() * 0.001;
+
+        // Lion body
+        ctx.beginPath();
+        ctx.ellipse(0, 10, 40, 20, 0, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(180, 140, 80, ' + (0.3 * p) + ')';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(200, 160, 90, ' + p + ')';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // Lion legs
+        ctx.strokeStyle = 'rgba(200, 160, 90, ' + p + ')';
+        ctx.lineWidth = 2;
+        const legsCh = [[-25, 25, -30, 55], [-8, 25, -15, 55], [8, 25, 2, 55], [25, 25, 20, 55]];
+        for (const leg of legsCh) {
+            ctx.beginPath();
+            ctx.moveTo(leg[0], leg[1]);
+            ctx.lineTo(leg[2], leg[3]);
+            ctx.stroke();
+        }
+
+        // Lion head (main)
+        ctx.beginPath();
+        ctx.ellipse(30, -15, 14, 12, 0, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(200, 160, 90, ' + (0.2 * p) + ')';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(200, 160, 90, ' + p + ')';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // Mane
+        ctx.strokeStyle = 'rgba(201, 169, 110, ' + (0.5 * p) + ')';
+        ctx.lineWidth = 1;
+        for (let i = 0; i < 8; i++) {
+            const angle = (i / 8) * Math.PI * 2;
+            ctx.beginPath();
+            ctx.moveTo(30 + Math.cos(angle) * 12, -15 + Math.sin(angle) * 10);
+            ctx.lineTo(30 + Math.cos(angle) * 20, -15 + Math.sin(angle) * 16);
+            ctx.stroke();
+        }
+
+        // Lion eye
+        ctx.fillStyle = 'rgba(255, 200, 50, ' + (0.8 * p) + ')';
+        ctx.beginPath();
+        ctx.arc(34, -17, 2, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Goat head (on back)
+        const gx = -15, gy = -15;
+        ctx.beginPath();
+        ctx.ellipse(gx, gy, 10, 8, 0, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(140, 160, 100, ' + (0.2 * p) + ')';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(140, 160, 100, ' + (0.8 * p) + ')';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+
+        // Goat horns
+        ctx.strokeStyle = 'rgba(180, 190, 140, ' + (0.7 * p) + ')';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(gx - 6, gy - 6);
+        ctx.quadraticCurveTo(gx - 14, gy - 20, gx - 8, gy - 22);
+        ctx.moveTo(gx + 6, gy - 6);
+        ctx.quadraticCurveTo(gx + 14, gy - 20, gx + 8, gy - 22);
+        ctx.stroke();
+
+        // Goat eye
+        ctx.fillStyle = 'rgba(200, 200, 100, ' + (0.6 * p) + ')';
+        ctx.beginPath();
+        ctx.arc(gx + 2, gy - 1, 1.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Snake tail
+        ctx.beginPath();
+        ctx.moveTo(-40, 5);
+        ctx.quadraticCurveTo(-55, -5, -60, 5 + Math.sin(time) * 5);
+        ctx.quadraticCurveTo(-65, 15, -55, 12);
+        ctx.strokeStyle = 'rgba(50, 140, 80, ' + (0.7 * p) + ')';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // Snake head at tail tip
+        const shx = -60 + Math.sin(time) * 2;
+        const shy = 8 + Math.sin(time) * 3;
+        ctx.beginPath();
+        ctx.arc(shx, shy, 4, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(50, 140, 80, ' + (0.3 * p) + ')';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(50, 140, 80, ' + (0.8 * p) + ')';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        // Snake eyes
+        ctx.fillStyle = 'rgba(200, 50, 50, ' + (0.7 * p) + ')';
+        ctx.beginPath();
+        ctx.arc(shx - 1.5, shy - 1, 1, 0, Math.PI * 2);
+        ctx.arc(shx + 1.5, shy - 1, 1, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Fire breath (from lion mouth)
+        for (let i = 0; i < 5; i++) {
+            const fx = 40 + i * 6;
+            ctx.beginPath();
+            ctx.moveTo(fx, -12);
+            ctx.quadraticCurveTo(fx + 8 + Math.sin(time * 2 + i) * 3, -18 + i * 2, fx + 12, -10 + Math.sin(time + i) * 3);
+            ctx.strokeStyle = `rgba(255, ${180 - i * 30}, ${50 - i * 10}, ${0.4 * p})`;
+            ctx.lineWidth = 1.5 - i * 0.15;
+            ctx.stroke();
+        }
+
+        ctx.restore();
+    };
+
+    creatureDrawers.sphinx = function(ctx, cx, cy, s, p) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(s / 200, s / 200);
+        ctx.globalAlpha = p;
+
+        // Lion body (reclining)
+        ctx.beginPath();
+        ctx.ellipse(-5, 15, 45, 22, 0.1, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(200, 170, 120, ' + (0.3 * p) + ')';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(220, 190, 140, ' + p + ')';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // Front paws extended
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(20, 25);
+        ctx.quadraticCurveTo(30, 35, 38, 45);
+        ctx.moveTo(28, 25);
+        ctx.quadraticCurveTo(38, 35, 45, 44);
+        ctx.stroke();
+
+        // Back legs
+        ctx.beginPath();
+        ctx.moveTo(-30, 25);
+        ctx.lineTo(-35, 50);
+        ctx.moveTo(-18, 25);
+        ctx.lineTo(-22, 50);
+        ctx.stroke();
+
+        // Human head
+        ctx.beginPath();
+        ctx.arc(35, -20, 14, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(220, 190, 140, ' + (0.3 * p) + ')';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(220, 190, 140, ' + p + ')';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // Hair/Headdress
+        ctx.beginPath();
+        ctx.moveTo(22, -22);
+        ctx.quadraticCurveTo(25, -40, 35, -42);
+        ctx.quadraticCurveTo(45, -40, 48, -22);
+        ctx.fillStyle = 'rgba(180, 140, 80, ' + (0.3 * p) + ')';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(201, 169, 110, ' + (0.6 * p) + ')';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        // Eye
+        ctx.fillStyle = 'rgba(180, 140, 80, ' + (0.8 * p) + ')';
+        ctx.beginPath();
+        ctx.arc(40, -22, 2, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Nose
+        ctx.beginPath();
+        ctx.moveTo(38, -18);
+        ctx.lineTo(36, -14);
+        ctx.lineTo(40, -14);
+        ctx.strokeStyle = 'rgba(200, 170, 120, ' + (0.6 * p) + ')';
+        ctx.lineWidth = 0.8;
+        ctx.stroke();
+
+        // Mouth (mysterious smile)
+        ctx.beginPath();
+        ctx.arc(38, -10, 3, 0.1, Math.PI - 0.1);
+        ctx.strokeStyle = 'rgba(200, 170, 120, ' + (0.5 * p) + ')';
+        ctx.lineWidth = 0.8;
+        ctx.stroke();
+
+        // Wings
+        for (let side = -1; side <= 1; side += 2) {
+            ctx.beginPath();
+            ctx.moveTo(side * 6, 0);
+            ctx.quadraticCurveTo(side * 40, -45, side * 55, -50);
+            for (let f = 0; f < 5; f++) {
+                const fx = side * (25 + f * 8);
+                const fy = -30 + f * 4;
+                ctx.moveTo(fx, fy);
+                ctx.lineTo(fx + side * 10, fy - 6);
+                ctx.lineTo(fx + side * 6, fy + 1);
+            }
+            ctx.strokeStyle = 'rgba(240, 210, 140, ' + (0.5 * p) + ')';
+            ctx.lineWidth = 1.2;
+            ctx.stroke();
+        }
+
+        // Tail
+        ctx.beginPath();
+        ctx.moveTo(-50, 10);
+        ctx.quadraticCurveTo(-60, 5, -62, 15);
+        ctx.strokeStyle = 'rgba(200, 170, 120, ' + (0.5 * p) + ')';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        ctx.restore();
+    };
+
+    // ═══════════════════════════════════════════════
+    // FOREST GENERATION
+    // ═══════════════════════════════════════════════
+
+    const forest = {
+        trees: [],
+        bushes: [],
+        mushrooms: [],
+        fireflies: [],
+        mistParticles: [],
+    };
+
+    function generateForest() {
+        forest.trees = [];
+        forest.bushes = [];
+        forest.mushrooms = [];
+        forest.fireflies = [];
+        forest.mistParticles = [];
+
+        // Trees
+        for (let i = 0; i < 40; i++) {
+            forest.trees.push({
+                x: rand(-0.1, 1.1) * W,
+                w: rand(8, 35),
+                h: rand(60, 180),
+                trunkW: rand(3, 12),
+                branches: Math.floor(rand(2, 6)),
+                layer: Math.floor(rand(0, 3)),
+                twist: rand(-0.3, 0.3),
+                sway: rand(0.001, 0.004),
+                r: rand(10, 40),
+                g: rand(20, 60),
+                b: rand(10, 30),
+            });
+        }
+
+        // Bushes
+        for (let i = 0; i < 30; i++) {
+            forest.bushes.push({
+                x: rand(-0.05, 1.05) * W,
+                y: rand(H * 0.65, H * 0.95),
+                r: rand(15, 50),
+                shade: rand(0.3, 0.7),
+            });
+        }
+
+        // Mushrooms
+        for (let i = 0; i < 25; i++) {
+            forest.mushrooms.push({
+                x: rand(0.02, 0.98) * W,
+                y: rand(H * 0.7, H * 0.92),
+                size: rand(4, 14),
+                glow: rand(0.3, 1),
+                hue: Math.random() > 0.5 ? 'cyan' : 'amber',
+                speed: rand(0.005, 0.015),
+                phase: rand(0, Math.PI * 2),
+            });
+        }
+
+        // Fireflies
+        for (let i = 0; i < 60; i++) {
+            forest.fireflies.push({
+                x: rand(0, W),
+                y: rand(H * 0.3, H * 0.85),
+                vx: rand(-0.3, 0.3),
+                vy: rand(-0.2, 0.2),
+                size: rand(1, 3),
+                phase: rand(0, Math.PI * 2),
+                speed: rand(0.02, 0.05),
+                brightness: rand(0.3, 1),
+            });
+        }
+
+        // Mist
+        for (let i = 0; i < 80; i++) {
+            forest.mistParticles.push({
+                x: rand(0, W),
+                y: rand(H * 0.3, H * 0.9),
+                size: rand(20, 80),
+                speed: rand(0.05, 0.2),
+                opacity: rand(0.02, 0.08),
+            });
+        }
+    }
+
+    // ═══════════════════════════════════════════════
+    // CREATURE PLACEMENT
+    // ═══════════════════════════════════════════════
+
+    function placeCreatures() {
+        creatures.forEach((c, i) => {
+            c.x = rand(0.08, 0.92) * W;
+            c.y = rand(H * 0.35, H * 0.65);
+            c.size = rand(140, 220);
+            c.reveal = 0;
+            c.targetReveal = 0;
+            c.revealed = false;
+            c.clicked = false;
+        });
+    }
+
+    // ═══════════════════════════════════════════════
+    // MOUSE INTERACTION
+    // ═══════════════════════════════════════════════
+
+    let mouseX = -1000;
+    let mouseY = -1000;
+    let mouseRadius = 150;
+
+    canvas.addEventListener('mousemove', (e) => {
+        mouseX = e.clientX;
+        mouseY = e.clientY;
+    });
+
+    canvas.addEventListener('mouseleave', () => {
+        mouseX = -1000;
+        mouseY = -1000;
+    });
+
+    canvas.addEventListener('click', (e) => {
+        const cx = e.clientX;
+        const cy = e.clientY;
+        for (const c of creatures) {
+            if (c.reveal > 0.5) {
+                const dx = cx - c.x;
+                const dy = cy - c.y;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+                if (dist < c.size * 0.6) {
+                    showCreatureName(c);
+                    break;
+                }
+            }
+        }
+    });
+
+    let nameTimeout = null;
+
+    function showCreatureName(creature) {
+        const el = document.getElementById('creatureName');
+        const nameEl = document.getElementById('creatureNameText');
+        const descEl = document.getElementById('creatureDescText');
+
+        nameEl.textContent = creature.name;
+        descEl.textContent = creature.desc;
+        el.classList.add('visible');
+
+        clearTimeout(nameTimeout);
+        nameTimeout = setTimeout(() => {
+            el.classList.remove('visible');
+        }, 3000);
+    }
+
+    // Touch support
+    canvas.addEventListener('touchmove', (e) => {
+        const touch = e.touches[0];
+        if (touch) {
+            mouseX = touch.clientX;
+            mouseY = touch.clientY;
+        }
+    }, { passive: true });
+
+    canvas.addEventListener('touchend', () => {
+        mouseX = -1000;
+        mouseY = -1000;
+    });
+
+    canvas.addEventListener('touchstart', (e) => {
+        const touch = e.touches[0];
+        if (touch) {
+            mouseX = touch.clientX;
+            mouseY = touch.clientY;
+            const cx = touch.clientX;
+            const cy = touch.clientY;
+            for (const c of creatures) {
+                if (c.reveal > 0.5) {
+                    const dx = cx - c.x;
+                    const dy = cy - c.y;
+                    const dist = Math.sqrt(dx * dx + dy * dy);
+                    if (dist < c.size * 0.6) {
+                        showCreatureName(c);
+                        break;
+                    }
+                }
+            }
+        }
+    }, { passive: true });
+
+    // ═══════════════════════════════════════════════
+    // RENDER
+    // ═══════════════════════════════════════════════
+
+    function drawBackground() {
+        // Night sky gradient
+        const skyGrad = ctx.createLinearGradient(0, 0, 0, H);
+        skyGrad.addColorStop(0, '#050a10');
+        skyGrad.addColorStop(0.3, '#0a1218');
+        skyGrad.addColorStop(0.6, '#0d1a14');
+        skyGrad.addColorStop(0.8, '#0a1a0e');
+        skyGrad.addColorStop(1, '#060a06');
+        ctx.fillStyle = skyGrad;
+        ctx.fillRect(0, 0, W, H);
+
+        // Subtle stars
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.15)';
+        for (let i = 0; i < 50; i++) {
+            const sx = (i * 137.5 + 42) % W;
+            const sy = (i * 89.3 + 13) % (H * 0.4);
+            const ss = 0.5 + (i % 3) * 0.3;
+            ctx.beginPath();
+            ctx.arc(sx, sy, ss, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // Moon glow
+        const moonGrad = ctx.createRadialGradient(W * 0.8, H * 0.1, 0, W * 0.8, H * 0.1, 200);
+        moonGrad.addColorStop(0, 'rgba(180, 200, 220, 0.03)');
+        moonGrad.addColorStop(1, 'rgba(180, 200, 220, 0)');
+        ctx.fillStyle = moonGrad;
+        ctx.fillRect(W * 0.6, 0, W * 0.4, H * 0.3);
+    }
+
+    function drawTrees() {
+        for (let layer = 0; layer < 3; layer++) {
+            for (const tree of forest.trees) {
+                if (tree.layer !== layer) continue;
+
+                const depthScale = 1 - tree.layer * 0.25;
+                ctx.save();
+                ctx.globalAlpha = 0.6 + tree.layer * 0.15;
+
+                // Trunk
+                ctx.strokeStyle = `rgba(${tree.r * 0.8}, ${tree.g * 0.6}, ${tree.b * 0.5}, 0.8)`;
+                ctx.lineWidth = tree.trunkW * depthScale;
+                ctx.beginPath();
+                ctx.moveTo(tree.x, H * (0.7 + tree.layer * 0.08));
+                const trunkEnd = H * (0.45 - tree.layer * 0.1);
+                ctx.quadraticCurveTo(
+                    tree.x + Math.sin(tree.twist) * 10,
+                    (H * 0.7 + trunkEnd) / 2,
+                    tree.x + Math.sin(tree.twist) * 15,
+                    trunkEnd
+                );
+                ctx.stroke();
+
+                // Branches
+                const baseX = tree.x + Math.sin(tree.twist) * 15 * depthScale;
+                const baseY = trunkEnd;
+                for (let b = 0; b < tree.branches; b++) {
+                    const angle = -Math.PI / 2 + (b / (tree.branches - 1) - 0.5) * 1.8 + tree.twist;
+                    const len = tree.h * 0.3 * depthScale * (1 - b * 0.1);
+                    const endX = baseX + Math.cos(angle) * len;
+                    const endY = baseY + Math.sin(angle) * len;
+
+                    ctx.strokeStyle = `rgba(${tree.r * 0.6}, ${tree.g * 0.5}, ${tree.b * 0.4}, 0.6)`;
+                    ctx.lineWidth = tree.trunkW * 0.4 * depthScale;
+                    ctx.beginPath();
+                    ctx.moveTo(baseX, baseY);
+                    ctx.quadraticCurveTo(
+                        baseX + Math.cos(angle) * len * 0.5 + Math.sin(tree.twist) * 5,
+                        baseY + Math.sin(angle) * len * 0.5 - 10,
+                        endX, endY
+                    );
+                    ctx.stroke();
+
+                    // Sub-branches
+                    for (let sb = 0; sb < 2; sb++) {
+                        const sa = angle + (sb === 0 ? 0.5 : -0.5);
+                        const slen = len * 0.4;
+                        ctx.strokeStyle = `rgba(${tree.r * 0.4}, ${tree.g * 0.4}, ${tree.b * 0.3}, 0.4)`;
+                        ctx.lineWidth = tree.trunkW * 0.2 * depthScale;
+                        ctx.beginPath();
+                        ctx.moveTo(endX, endY);
+                        ctx.quadraticCurveTo(
+                            endX + Math.cos(sa) * slen * 0.5,
+                            endY + Math.sin(sa) * slen * 0.5,
+                            endX + Math.cos(sa) * slen,
+                            endY + Math.sin(sa) * slen
+                        );
+                        ctx.stroke();
+                    }
+                }
+
+                ctx.restore();
+            }
+        }
+    }
+
+    function drawGround() {
+        // Ground base
+        const groundGrad = ctx.createLinearGradient(0, H * 0.7, 0, H);
+        groundGrad.addColorStop(0, 'rgba(10, 20, 10, 0)');
+        groundGrad.addColorStop(0.3, 'rgba(15, 25, 15, 0.5)');
+        groundGrad.addColorStop(0.7, 'rgba(10, 20, 10, 0.8)');
+        groundGrad.addColorStop(1, 'rgba(8, 16, 8, 1)');
+        ctx.fillStyle = groundGrad;
+        ctx.fillRect(0, H * 0.7, W, H * 0.3);
+
+        // Grass tufts
+        ctx.strokeStyle = 'rgba(30, 60, 30, 0.3)';
+        ctx.lineWidth = 0.5;
+        for (let i = 0; i < 120; i++) {
+            const gx = rand(0, W);
+            const gy = rand(H * 0.72, H * 0.95);
+            for (let j = 0; j < 3; j++) {
+                ctx.beginPath();
+                ctx.moveTo(gx, gy);
+                ctx.quadraticCurveTo(gx + rand(-5, 5), gy - rand(5, 15), gx + rand(-3, 3), gy - rand(8, 20));
+                ctx.stroke();
+            }
+        }
+
+        // Bushes
+        for (const bush of forest.bushes) {
+            const grad = ctx.createRadialGradient(bush.x, bush.y, 0, bush.x, bush.y, bush.r);
+            grad.addColorStop(0, `rgba(20, ${30 + bush.shade * 30}, 15, ${0.15 * bush.shade})`);
+            grad.addColorStop(1, `rgba(20, 30, 15, 0)`);
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(bush.x, bush.y, bush.r, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    }
+
+    function drawMushrooms(time) {
+        for (const mush of forest.mushrooms) {
+            const pulse = 0.7 + Math.sin(time * mush.speed + mush.phase) * 0.3;
+
+            // Stem
+            ctx.strokeStyle = 'rgba(60, 50, 40, 0.3)';
+            ctx.lineWidth = mush.size * 0.2;
+            ctx.beginPath();
+            ctx.moveTo(mush.x, mush.y);
+            ctx.lineTo(mush.x, mush.y - mush.size * 0.6);
+            ctx.stroke();
+
+            // Cap
+            const capColor = mush.hue === 'cyan'
+                ? `rgba(0, 180, 255, ${0.15 * mush.glow * pulse})`
+                : `rgba(255, 180, 80, ${0.15 * mush.glow * pulse})`;
+
+            ctx.fillStyle = capColor;
+            ctx.beginPath();
+            ctx.ellipse(mush.x, mush.y - mush.size * 0.5, mush.size * 0.6, mush.size * 0.3, 0, Math.PI, 0);
+            ctx.fill();
+
+            // Glow
+            const glowColor = mush.hue === 'cyan'
+                ? `rgba(0, 180, 255, ${0.04 * mush.glow * pulse})`
+                : `rgba(255, 180, 80, ${0.04 * mush.glow * pulse})`;
+            const glow = ctx.createRadialGradient(mush.x, mush.y - mush.size * 0.4, 0, mush.x, mush.y - mush.size * 0.4, mush.size * 2);
+            glow.addColorStop(0, glowColor);
+            glow.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = glow;
+            ctx.fillRect(mush.x - mush.size * 2, mush.y - mush.size * 2 - mush.size * 2, mush.size * 4, mush.size * 4);
+        }
+    }
+
+    function drawFireflies(time) {
+        for (const f of forest.fireflies) {
+            f.x += f.vx;
+            f.y += f.vy;
+
+            // Wrap
+            if (f.x < 0) f.x = W;
+            if (f.x > W) f.x = 0;
+            if (f.y < H * 0.3) f.vy = Math.abs(f.vy);
+            if (f.y > H * 0.85) f.vy = -Math.abs(f.vy);
+
+            // Random movement
+            f.vx += (Math.random() - 0.5) * 0.02;
+            f.vy += (Math.random() - 0.5) * 0.02;
+            f.vx *= 0.98;
+            f.vy *= 0.98;
+
+            const brightness = f.brightness * (0.5 + 0.5 * Math.sin(time * f.speed + f.phase));
+
+            const grad = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.size * 4);
+            grad.addColorStop(0, `rgba(180, 220, 100, ${0.3 * brightness})`);
+            grad.addColorStop(0.5, `rgba(180, 220, 100, ${0.1 * brightness})`);
+            grad.addColorStop(1, 'rgba(180, 220, 100, 0)');
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(f.x, f.y, f.size * 4, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Core
+            ctx.fillStyle = `rgba(200, 240, 120, ${0.6 * brightness})`;
+            ctx.beginPath();
+            ctx.arc(f.x, f.y, f.size * 0.5, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    }
+
+    function drawMist(time) {
+        for (const m of forest.mistParticles) {
+            m.x += m.speed * 0.5;
+            if (m.x > W + m.size) m.x = -m.size;
+
+            const opacity = m.opacity * (0.8 + 0.2 * Math.sin(time * 0.001 + m.x * 0.01));
+            const grad = ctx.createRadialGradient(m.x, m.y, 0, m.x, m.y, m.size);
+            grad.addColorStop(0, `rgba(100, 150, 130, ${opacity})`);
+            grad.addColorStop(1, 'rgba(100, 150, 130, 0)');
+            ctx.fillStyle = grad;
+            ctx.fillRect(m.x - m.size, m.y - m.size, m.size * 2, m.size * 2);
+        }
+    }
+
+    function drawCreatures(time) {
+        for (const c of creatures) {
+            // Calculate reveal based on mouse proximity
+            const dx = mouseX - c.x;
+            const dy = mouseY - c.y;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+            const influence = Math.max(0, 1 - dist / mouseRadius);
+            c.targetReveal = clamp(influence * 1.5, 0, 1);
+
+            // Smooth reveal
+            c.reveal += (c.targetReveal - c.reveal) * 0.05;
+
+            if (c.reveal < 0.01) continue;
+
+            const drawer = creatureDrawers[c.id];
+            if (drawer) {
+                const bobY = Math.sin(time * 0.001 + c.x * 0.01) * 3 * c.reveal;
+                drawer(ctx, c.x, c.y + bobY, c.size, c.reveal);
+            }
+
+            // Glow aura around creature
+            const auraSize = c.size * 0.8 * c.reveal;
+            const auraGrad = ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, auraSize);
+            auraGrad.addColorStop(0, c.glowColor + ` ${0.04 * c.reveal})`);
+            auraGrad.addColorStop(0.5, c.glowColor + ` ${0.02 * c.reveal})`);
+            auraGrad.addColorStop(1, c.glowColor + ' 0)');
+            ctx.fillStyle = auraGrad;
+            ctx.fillRect(c.x - auraSize, c.y - auraSize, auraSize * 2, auraSize * 2);
+
+            // Particles emanating from creature
+            if (c.reveal > 0.3) {
+                const particleCount = Math.floor(c.reveal * 8);
+                for (let i = 0; i < particleCount; i++) {
+                    const angle = Math.random() * Math.PI * 2;
+                    const dist2 = c.size * 0.4 + Math.random() * c.size * 0.6;
+                    const px = c.x + Math.cos(angle) * dist2;
+                    const py = c.y + Math.sin(angle) * dist2;
+                    const ps = 1 + Math.random() * 2;
+
+                    ctx.fillStyle = c.glowColor + ` ${0.1 * c.reveal})`;
+                    ctx.beginPath();
+                    ctx.arc(px, py, ps, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+
+            // Revealed indicator
+            if (c.reveal > 0.7 && !c.revealed) {
+                c.revealed = true;
+            }
+        }
+    }
+
+    function drawVignette() {
+        const grad = ctx.createRadialGradient(W / 2, H / 2, H * 0.2, W / 2, H / 2, Math.max(W, H) * 0.7);
+        grad.addColorStop(0, 'rgba(0,0,0,0)');
+        grad.addColorStop(1, 'rgba(0,0,0,0.5)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, W, H);
+    }
+
+    function drawMouseGlow() {
+        if (mouseX < 0 || mouseY < 0) return;
+        const grad = ctx.createRadialGradient(mouseX, mouseY, 0, mouseX, mouseY, mouseRadius);
+        grad.addColorStop(0, 'rgba(201, 169, 110, 0.03)');
+        grad.addColorStop(0.5, 'rgba(100, 180, 200, 0.02)');
+        grad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(mouseX - mouseRadius, mouseY - mouseRadius, mouseRadius * 2, mouseRadius * 2);
+    }
+
+    // ═══════════════════════════════════════════════
+    // ANIMATION LOOP
+    // ═══════════════════════════════════════════════
+
+    let startTime = Date.now();
+    let frameCount = 0;
+
+    function animate() {
+        const time = Date.now() - startTime;
+        frameCount++;
+
+        // Clear
+        ctx.clearRect(0, 0, W, H);
+
+        // Draw layers
+        drawBackground();
+        drawMist(time);
+        drawTrees();
+        drawGround();
+        drawMushrooms(time);
+        drawCreatures(time);
+        drawFireflies(time);
+        drawVignette();
+        drawMouseGlow();
+
+        requestAnimationFrame(animate);
+    }
+
+    // ═══════════════════════════════════════════════
+    // INIT
+    // ═══════════════════════════════════════════════
+
+    generateForest();
+    placeCreatures();
+
+    // Handle resize
+    window.addEventListener('resize', () => {
+        resize();
+        generateForest();
+        placeCreatures();
+    });
+
+    // Loading screen
+    setTimeout(() => {
+        document.getElementById('loadingScreen').classList.add('hidden');
+        document.getElementById('titleOverlay').classList.add('visible');
+        document.getElementById('hint').classList.add('visible');
+        document.getElementById('backLink').classList.add('visible');
+    }, 2000);
+
+    animate();
+
+    console.log('✦ Bosque Encantado · 10 criaturas mitológicas');
+    console.log('✦ Mueve el ratón para revelar los mitos griegos');
+    console.log('✦ Haz clic en una criatura para saber su nombre');
+    </script>
+</body>
+</html>
